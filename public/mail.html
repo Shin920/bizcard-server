@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>명함대장 · 메일 새 명함</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* 명함대장(index.html)과 같은 색·글꼴·입력칸. 왼쪽은 메일에서 읽은 서명 원문, 오른쪽은 등록될 엑셀 한 줄 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--card:light-dark(#ffffff,#1a1d21);--ink:light-dark(#15181c,#eceef1);--mut:light-dark(#5d6670,#9aa3ad);--line:light-dark(#dfe3e8,#2c3138);--soft:light-dark(#f3f5f7,#20242a);--red:light-dark(#d2401e,#ff7a59);--redbg:light-dark(#fff1ec,#3a211b);--ok:light-dark(#1d7a4c,#58c98f)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,14px) 80px}
+header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0}
+.sub{color:var(--mut);margin:6px 0 0;font-size:15px;max-width:720px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:15px}.stats b{font-size:24px;display:block;line-height:1.1}.stats .new b{color:var(--red)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
+button,.btn,select,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px;white-space:nowrap;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.lab{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}.lab input,.lab select{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--card);font-size:15px}.lab input{width:130px}
+.status{margin:14px 0;padding:10px 14px;border-radius:8px;background:var(--soft);font-size:15px}.status.err{background:var(--redbg);color:var(--red)}
+.list{display:grid;gap:12px}
+.nc{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;background:var(--card);padding:14px}
+.nc.sel{border-color:var(--ink);border-left-color:var(--red)}
+.src{display:grid;gap:8px;align-content:start}
+.src .pick{display:flex;gap:8px;align-items:center;font-weight:700}.src .pick input{width:22px;height:22px}
+.src .from{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.src pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;background:var(--soft);border-radius:8px;padding:10px 12px;max-height:260px;overflow:auto}
+.src .acts{display:flex;gap:6px}.src .acts .btn{flex:1;min-height:40px;font-size:14px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;align-content:start}
+.fields label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+.fields input,.fields select{min-height:40px;border:1px solid var(--line);border-radius:6px;padding:0 9px;background:var(--bg);font-size:16px;color:var(--ink);width:100%}
+.fields .miss input,.fields .miss select{border-color:var(--red);background:var(--redbg)}
+.fields .miss span::after{content:" · 직접 입력";color:var(--red);font-weight:700}
+.note{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.mono{font-family:"IBM Plex Mono",monospace}
+.empty{color:var(--mut);text-align:center;padding:30px 10px;border:1px dashed var(--line);border-radius:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.2s;font-size:15px;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:900px){.nc{grid-template-columns:1fr}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>메일 새 명함</h1><p class="sub" id="sub">받은 메일의 서명에서 명함대장에 없는 사람을 찾았습니다. 왼쪽 서명과 비교해 내용을 확인·수정한 뒤 승인하면 내 명함에 추가됩니다.</p></div>
+  <div class="stats" aria-live="polite"><div class="new">승인 대기<b id="nNew">0</b></div><div>이미 등록<b id="nDup">0</b></div><div>이번에 추가<b id="nAdd">0</b></div></div>
+</header>
+<div class="tools">
+  <a class="btn" href="/">← 명함대장</a>
+  <label class="lab">Writer <input id="writer" value="명함등록용" autocomplete="off"></label>
+  <label class="lab">Category 한 번에 <select id="allCat"><option value="">선택</option></select></label>
+  <label class="lab"><input type="checkbox" id="allSel" style="width:20px;height:20px;min-height:0"> 전체 선택</label>
+  <button class="btn pri" id="addSel" type="button" disabled>선택 승인</button>
+  <button class="btn" id="scan" type="button">다시 확인</button>
+</div>
+<div class="status" id="status" role="status">받은 메일을 확인하는 중입니다.</div>
+<div class="list" id="list"></div>
+<p class="empty" id="empty" hidden></p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<!--BC_ME-->
+<script>
+{
+const ME = window.__ME || {}, L = window.__LISTS || { depts: [], countries: [], days: 30 };
+const CATS = ["브랜드", "ODM/OEM", "원료제조사", "유통사", "찐경쟁사", "시공업체", "은행", "IR", "Sunjin members", "기타"];
+const FIELDS = [["cat", "Category"], ["company", "Company"], ["dept", "Dept"], ["name", "Name"], ["duty", "Duty"], ["email", "E-Mail"], ["hp", "H/P"], ["tel", "TEL"], ["fax", "FAX"], ["country", "Country"]];
+const REQ = ["cat", "company", "name", "country"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const opts = (list, v) => list.map(c => `<option${c === v ? " selected" : ""}>${esc(c)}</option>`).join("");
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
+async function api(method, url, body) {
+  const r = await fetch(url, { method, credentials: "same-origin", headers: { "x-bc": "1", ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { location.href = "/login"; throw new Error("login"); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j?.error?.message || "요청 실패"); return j;
+}
+try { const w = localStorage.getItem("bc_writer"); if (w) $("#writer").value = w; } catch {}
+$("#writer").addEventListener("change", e => { try { localStorage.setItem("bc_writer", e.target.value.trim()); } catch {} });
+$("#allCat").innerHTML += opts(CATS);
+$("#sub").textContent = `최근 ${L.days}일 받은 메일의 서명에서 명함대장에 없는 사람을 찾았습니다. 왼쪽 서명과 비교해 내용을 확인·수정한 뒤 승인하면 내 명함에 추가됩니다.`;
+
+let state = null, timer = 0, added = 0, busy = false;
+const rows = () => [...document.querySelectorAll(".nc")];
+const val = (el, k) => el.querySelector(`[data-k="${k}"]`).value.trim();
+function row(m) {
+  const el = document.createElement("article"); el.className = "nc"; el.dataset.id = m.id;
+  const d = new Date(m.date).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  el.innerHTML = `<div class="src"><label class="pick"><input type="checkbox" class="sel"> ${esc(m.name || m.id)}</label>
+    <div class="from">보낸 사람 ${esc(m.fromName)} &lt;<span class="mono">${esc(m.id)}</span>&gt; · ${esc(d)}</div>
+    <pre aria-label="메일 서명 원문">${esc(m.sig || "(서명 원문 없음)")}</pre>
+    <div class="acts"><button type="button" class="btn pri add">승인</button><button type="button" class="btn skip">제외</button></div></div>
+  <div class="fields">${FIELDS.map(([f, l]) => `<label data-f="${f}"><span>${l}</span>${
+    f === "cat" ? `<select data-k="cat"><option value="">선택</option>${opts(CATS, m.cat)}</select>`
+    : f === "dept" ? `<select data-k="dept"><option value=""></option>${opts(L.depts, m.dept)}</select>`
+    : `<input data-k="${f}" value="${esc(m[f])}" ${f === "country" ? 'list="ctry"' : ""} ${["email", "hp", "tel", "fax"].includes(f) ? 'class="mono"' : ""} autocomplete="off">`}</label>`).join("")}
+    ${m.note ? `<div class="note">${esc(m.note)}</div>` : ""}</div>`;
+  return el;
+}
+function miss(el) { for (const f of REQ) el.querySelector(`[data-f="${f}"]`).classList.toggle("miss", !val(el, f)); }
+function counts() {
+  const sel = rows().filter(el => el.querySelector(".sel").checked);
+  rows().forEach(el => el.classList.toggle("sel", el.querySelector(".sel").checked));
+  $("#addSel").disabled = !sel.length || busy; $("#addSel").textContent = sel.length ? `선택한 ${sel.length}건 승인` : "선택 승인";
+  $("#allSel").checked = !!rows().length && sel.length === rows().length;
+  $("#nNew").textContent = rows().length; $("#nAdd").textContent = added;
+  const e = $("#empty"); e.hidden = rows().length > 0 || state?.running;
+  e.textContent = state?.error ? "" : `최근 ${L.days}일 받은 메일에 명함대장에 없는 새 서명이 없습니다.`;
+}
+// 다시 그려도 입력하던 내용이 지워지지 않도록 새 후보만 추가하고 없어진 것만 뺍니다
+function paint() {
+  const s = state, have = new Set(s.items.map(m => m.id));
+  rows().forEach(el => { if (!have.has(el.dataset.id)) el.remove(); });
+  const cur = new Set(rows().map(el => el.dataset.id));
+  for (const m of s.items) if (!cur.has(m.id)) { const el = row(m); $("#list").appendChild(el); miss(el); }
+  $("#nDup").textContent = s.dup;
+  const st = $("#status"), p = [];
+  if (s.running) p.push(s.total ? `서명을 읽는 중입니다 (${s.done}/${s.total}). 읽은 것부터 아래에 나타납니다.` : "받은 메일을 확인하는 중입니다.");
+  else if (s.error) p.push(s.error);
+  else if (s.needLogin) p.push("서버가 다시 시작되어 메일 로그인이 풀렸습니다. 다시 로그인하면 새 메일을 확인합니다.");
+  else p.push(`마지막 확인 ${new Date(s.at || Date.now()).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}.`);
+  if (s.gw) p.push(s.gw.error ? `그룹웨어 명함관리와 비교하지 못했습니다(${s.gw.error}). 명함대장끼리만 비교했습니다.` : s.gw.n ? `명함대장과 그룹웨어 명함관리 ${s.gw.n.toLocaleString()}건에 없는 사람만 보여 드립니다.` : "그룹웨어 명함관리 목록을 받는 중입니다.");
+  if (!s.running && s.more) p.push(`아직 읽지 않은 보낸 사람이 ${s.more}명 있습니다. '이어서 확인'을 눌러 주세요.`);
+  st.textContent = p.join(" "); st.classList.toggle("err", !!s.error);
+  $("#scan").disabled = s.running; $("#scan").textContent = s.needLogin ? "메일 다시 로그인" : s.more ? "이어서 확인" : "다시 확인";
+  counts();
+}
+async function load(call) {
+  clearTimeout(timer);
+  try { state = await (call ? call() : api("GET", "/api/mail")); paint(); }
+  catch (e) { if (e.message !== "login") { $("#status").textContent = e.message; $("#status").classList.add("err"); } }
+  if (state?.running) timer = setTimeout(() => load(), 2000);
+}
+async function approve(els) {
+  if (!els.length || busy) return; busy = true; counts();
+  const items = els.map(el => Object.fromEntries([["id", el.dataset.id], ...FIELDS.map(([f]) => [f, val(el, f)])]));
+  try {
+    const r = await api("POST", "/api/mail/add", { items, writer: $("#writer").value.trim() });
+    added += r.added; state = r; els.forEach(el => el.remove()); paint();
+    toast(`${r.added}건을 내 명함에 추가했습니다.${r.skipped ? ` ${r.skipped}건은 그사이 이미 등록되어 뺐습니다.` : ""}`);
+  } catch (e) { toast("추가하지 못했습니다: " + e.message); }
+  finally { busy = false; counts(); }
+}
+$("#list").addEventListener("click", e => {
+  const el = e.target.closest(".nc"); if (!el) return;
+  if (e.target.matches(".add")) approve([el]);
+  if (e.target.matches(".skip")) { const id = el.dataset.id; el.remove(); counts(); load(() => api("POST", "/api/mail/skip", { id })); toast("제외했습니다. 다음 확인 때도 나오지 않습니다."); }
+});
+$("#list").addEventListener("input", e => { const el = e.target.closest(".nc"); if (el) miss(el); });
+$("#list").addEventListener("change", e => { const el = e.target.closest(".nc"); if (el) { miss(el); counts(); } });
+$("#allSel").addEventListener("change", e => { rows().forEach(el => el.querySelector(".sel").checked = e.target.checked); counts(); });
+$("#allCat").addEventListener("change", e => { const c = e.target.value; if (!c) return; const t = rows().filter(el => el.querySelector(".sel").checked); (t.length ? t : rows()).forEach(el => { el.querySelector('[data-k="cat"]').value = c; miss(el); }); toast(`${t.length || rows().length}건에 '${c}'를 넣었습니다.`); e.target.value = ""; });
+$("#addSel").addEventListener("click", () => approve(rows().filter(el => el.querySelector(".sel").checked)));
+$("#scan").addEventListener("click", () => { if (state?.needLogin) location.href = "/logout"; else load(() => api("POST", "/api/mail/scan", { force: true })); });
+document.body.insertAdjacentHTML("beforeend", `<datalist id="ctry">${L.countries.map(c => `<option value="${esc(c)}">`).join("")}</datalist>`);
+load(() => api("POST", "/api/mail/scan", { force: false }));
+}
+</script>
+</body>
+</html>

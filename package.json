@@ -1,0 +1,9 @@
+{
+  "name": "bizcard-server",
+  "version": "1.0.0",
+  "description": "명함대장 자체 서버 — Claude API로 명함 사진 자동 읽기",
+  "type": "module",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test test/" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,8 @@
+# 비밀값·운영 데이터·배포 묶음은 올리지 않습니다
+.env
+data/
+live/
+node_modules/
+*.log
+*.zip
+*.tmp

@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>명함대장</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 사무용 도구, 조용하고 정확하게
+   IDEA: 명함첩 — 사진 한 장이 한 칸, 옆에 엑셀 한 줄이 채워짐
+   PICTURE: 상단 큰 업로드 칸(작업 자체가 그림), 아래 명함 카드 목록
+   COLOUR/TYPE: 흰 종이 + 먹색 글자 + 도장 주홍 한 색(직접 입력 필요 표시), IBM Plex Sans KR
+   LAYOUT: 머리줄(제목·집계·내보내기) → 업로드 칸 → 필터 → 카드(사진 | 입력칸) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--card:light-dark(#ffffff,#1a1d21);--ink:light-dark(#15181c,#eceef1);--mut:light-dark(#5d6670,#9aa3ad);--line:light-dark(#dfe3e8,#2c3138);--soft:light-dark(#f3f5f7,#20242a);--red:light-dark(#d2401e,#ff7a59);--redbg:light-dark(#fff1ec,#3a211b);--ok:light-dark(#1d7a4c,#58c98f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,14px) 80px}
+header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0}
+.sub{color:var(--mut);margin:6px 0 0;font-size:15px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:15px}.stats b{font-size:24px;display:block;line-height:1.1}.stats .need b{color:var(--red)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,.btn,select,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px;white-space:nowrap}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.drop:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn[disabled]{opacity:.5;cursor:default}
+.writer{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}.writer input{width:130px}
+.drop{margin:22px 0 18px;border:2px dashed var(--line);border-radius:14px;background:var(--soft);min-height:200px;display:grid;place-items:center;text-align:center;padding:26px 16px;gap:10px}
+.drop.over{border-color:var(--red);background:var(--redbg)}
+.drop h2{margin:0;font-size:22px}.drop p{margin:0;color:var(--mut);font-size:15px}
+.drop .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.card-ico{width:120px;height:72px;border-radius:8px;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 14px rgb(0 0 0/.08);position:relative;margin:0 auto}
+.card-ico::before{content:"";position:absolute;left:12px;top:14px;width:56px;height:8px;border-radius:4px;background:var(--ink)}
+.card-ico::after{content:"";position:absolute;left:12px;top:32px;width:84px;height:5px;border-radius:3px;background:var(--line);box-shadow:0 11px 0 var(--line),0 22px 0 var(--line)}
+.card-ico i{position:absolute;right:10px;top:10px;width:18px;height:18px;border-radius:50%;border:2px solid var(--red)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#q{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--card);font-size:16px}
+.banner{background:var(--redbg);color:var(--red);border-radius:8px;padding:10px 14px;margin:10px 0;font-size:15px}
+.list{display:grid;gap:12px}
+.nc{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px}
+.nc.need{border-left:4px solid var(--red)}.nc.done{border-left:4px solid var(--ok)}
+.pics{display:grid;gap:6px;align-content:start}
+.pics img{width:100%;aspect-ratio:1.6;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;background:var(--soft)}
+.pics .acts{display:flex;gap:6px;flex-wrap:wrap}.pics .btn{min-height:38px;padding:0 10px;font-size:13px;flex:1}
+.st{font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.st .tag{font-weight:700;padding:2px 8px;border-radius:10px;background:var(--soft)}
+.nc.need .tag{color:var(--red);background:var(--redbg)}.nc.done .tag{color:var(--ok)}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+.fields label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+.fields input,.fields select{min-height:40px;border:1px solid var(--line);border-radius:6px;padding:0 9px;background:var(--bg);font-size:16px;color:var(--ink);width:100%}
+.fields .miss input,.fields .miss select{border-color:var(--red);background:var(--redbg)}
+.fields .miss span::after{content:" · 직접 입력";color:var(--red);font-weight:700}
+.extra{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut);border-top:1px dashed var(--line);padding-top:8px}
+.extra label{display:flex;gap:6px;align-items:center}.extra input[type=text]{min-height:34px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg);width:120px;font-size:14px}
+.extra input[type=checkbox]{width:20px;height:20px}
+.note{grid-column:1/-1;font-size:13px;color:var(--mut)}.note.warn{color:var(--red)}
+.empty{color:var(--mut);text-align:center;padding:30px 10px;border:1px dashed var(--line);border-radius:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.2s;font-size:15px;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.lb{position:fixed;inset:0;background:rgb(0 0 0/.82);display:grid;place-items:center;padding:20px;z-index:9;cursor:zoom-out}.lb img{max-width:100%;max-height:100%;border-radius:8px}
+.nc.ro{background:var(--soft)}.nc.ro .fields input,.nc.ro .fields select{background:transparent;border-color:transparent;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink)}
+.nopic{aspect-ratio:1.6;border-radius:6px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--mut);font-size:13px}
+.me{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}.me .btn{font-weight:700;color:var(--ink)}
+.dlg{position:fixed;inset:0;background:rgb(0 0 0/.5);display:grid;place-items:center;padding:16px;z-index:10}.dlg[hidden]{display:none}
+.dlgbox{background:var(--card);border-radius:14px;padding:24px;max-width:420px;width:100%;display:grid;gap:10px}.dlgbox h2{margin:0;font-size:22px}.dlgbox p{margin:0;color:var(--mut);font-size:15px}
+.dlgbox input{min-height:48px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font-size:18px;background:var(--bg)}
+.catgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.catgrid .btn{white-space:normal;text-align:center}
+.cnt{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-left:8px;border-radius:12px;background:var(--red);color:var(--card);font-size:13px;font-weight:700}
+.mono{font-family:"IBM Plex Mono",monospace}
+a.btn{text-decoration:none;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:900px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.nc{grid-template-columns:1fr}.pics{grid-template-columns:repeat(2,minmax(0,1fr))}.pics .acts{grid-column:1/-1}.fields{grid-template-columns:1fr}.drop{min-height:170px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>명함대장</h1><p class="sub">명함 사진을 올리면 자동으로 읽어서 명함등록 양식(First Sheet)으로 내려받습니다. 전체 명함을 볼 수 있고, 고치고 지우는 건 내가 등록한 명함만 됩니다.</p></div>
+  <div class="stats" aria-live="polite"><div>전체<b id="nAll">0</b></div><div class="need">직접 입력 필요<b id="nNeed">0</b></div><div>완료<b id="nDone">0</b></div></div>
+</header>
+<div class="tools" style="margin-top:16px">
+  <span class="me">등록자 <button type="button" id="who" class="btn">이름 입력</button></span>
+  <div class="chips" id="views" role="group" aria-label="보기 범위"><button type="button" data-v="mine" aria-pressed="true">내 명함</button><button type="button" data-v="all" aria-pressed="false">전체 명함</button></div>
+  <label class="writer">Writer <input id="writer" value="명함등록용" autocomplete="off"></label>
+  <select id="scope" class="btn" aria-label="내보낼 범위"><option value="all">전체 내보내기</option><option value="done">완료만 내보내기</option></select>
+  <button id="xlsxBtn" class="btn pri" type="button">엑셀 내려받기</button>
+  <button id="copyBtn" class="btn" type="button">표 복사</button>
+  <a id="mailBtn" class="btn" href="/mail" hidden style="color:var(--ink)">메일 새 명함<span class="cnt" id="mailCnt" hidden></span></a>
+  <a class="btn" href="/logout">로그아웃</a>
+</div>
+<div id="banner" class="banner" hidden></div>
+<button type="button" id="migrate" class="btn" hidden style="margin-top:10px"></button>
+<div class="drop" id="drop" tabindex="0" aria-label="명함 사진 올리기: 클릭 후 붙여넣기 가능">
+  <div><div class="card-ico"><i></i></div></div>
+  <h2>명함 사진 올리기</h2>
+  <p>여러 장을 한 번에 골라도 됩니다. 한 장이 명함 한 건이 되고, 뒷면은 카드에서 추가합니다.<br>PC는 이 칸을 누르고 <b>Ctrl+V</b>, 또는 사진을 끌어다 놓기</p>
+  <div class="row"><label class="btn pri">카메라<input type="file" accept="image/*" capture="environment" class="vh" id="cam"></label><label class="btn">사진 고르기<input type="file" accept="image/*,.heic,.heif" multiple class="vh" id="pick"></label></div>
+</div>
+<div class="bar">
+  <div class="chips" data-g="st" role="group" aria-label="상태 필터"><button type="button" data-f="all" aria-pressed="true">전체</button><button type="button" data-f="need" aria-pressed="false">직접 입력 필요</button><button type="button" data-f="done" aria-pressed="false">완료</button></div>
+  <input id="q" type="search" placeholder="회사·이름·이메일 검색" autocomplete="off">
+</div>
+<div class="list" id="list"></div>
+<p class="empty" id="empty">아직 올린 명함이 없습니다. 위 칸에 명함 사진을 올려 주세요.</p>
+</div>
+<datalist id="ctry"></datalist>
+<div class="dlg" id="catDlg" hidden><div class="dlgbox" role="dialog" aria-labelledby="catT"><h2 id="catT">Category 한 번에 적용</h2><p id="catP"></p><div class="catgrid" id="catGrid"></div><button type="button" class="btn" id="catNo">취소 · 하나씩 고르기</button></div></div>
+<div class="dlg" id="nameDlg" hidden><form id="nameForm" class="dlgbox"><h2>이름을 입력해 주세요</h2><p>처음 한 번만 입력합니다. 내가 올린 명함에 등록자로 표시되고, '내 명함'에서 내가 등록한 명함만 모아 봅니다.</p><label for="nameIn">이름</label><input id="nameIn" autocomplete="name" required maxlength="40"><button class="btn pri" type="submit">시작하기</button></form></div>
+<div class="toast" id="toast" role="status"></div>
+<!--BC_ME-->
+<script src="/shim.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const TPL = {"styles": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x14ac x16r2 xr\" xmlns:x14ac=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\" xmlns:x16r2=\"http://schemas.microsoft.com/office/spreadsheetml/2015/02/main\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><fonts count=\"9\" x14ac:knownFonts=\"1\"><font><sz val=\"10\"/><name val=\"Arial\"/></font><font><b/><sz val=\"9\"/><color indexed=\"63\"/><name val=\"Arial\"/><family val=\"2\"/></font><font><sz val=\"10\"/><color indexed=\"63\"/><name val=\"Arial\"/><family val=\"2\"/></font><font><b/><sz val=\"10\"/><color indexed=\"63\"/><name val=\"Arial\"/><family val=\"2\"/></font><font><sz val=\"8\"/><name val=\"맑은 고딕\"/><family val=\"3\"/><charset val=\"129\"/><scheme val=\"minor\"/></font><font><b/><sz val=\"9\"/><color indexed=\"63\"/><name val=\"Arial\"/><family val=\"2\"/></font><font><sz val=\"8\"/><name val=\"돋움\"/><family val=\"3\"/><charset val=\"129\"/></font><font><sz val=\"10\"/><color rgb=\"FF000000\"/><name val=\"맑은 고딕\"/><family val=\"2\"/><charset val=\"129\"/></font><font><sz val=\"10\"/><name val=\"Arial\"/><family val=\"2\"/></font></fonts><fills count=\"5\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor indexed=\"62\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor indexed=\"60\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor indexed=\"59\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style=\"thin\"><color indexed=\"61\"/></left><right style=\"thin\"><color indexed=\"61\"/></right><top style=\"thin\"><color indexed=\"61\"/></top><bottom style=\"thin\"><color indexed=\"61\"/></bottom><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" applyNumberFormat=\"0\" applyFont=\"0\" applyFill=\"0\" applyBorder=\"0\" applyAlignment=\"0\" applyProtection=\"0\"/></cellStyleXfs><cellXfs count=\"12\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"3\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"3\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"left\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"4\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"4\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"left\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"14\" fontId=\"2\" fillId=\"3\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"7\" fillId=\"3\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"left\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"8\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"/><xf numFmtId=\"0\" fontId=\"7\" fillId=\"4\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"left\" vertical=\"center\"/></xf></cellXfs><cellStyles count=\"1\"><cellStyle name=\"표준\" xfId=\"0\" builtinId=\"0\"/></cellStyles><dxfs count=\"0\"/><tableStyles count=\"0\" defaultTableStyle=\"TableStyleMedium2\" defaultPivotStyle=\"PivotStyleLight16\"/><colors><indexedColors><rgbColor rgb=\"00000000\"/><rgbColor rgb=\"00FFFFFF\"/><rgbColor rgb=\"00FF0000\"/><rgbColor rgb=\"0000FF00\"/><rgbColor rgb=\"000000FF\"/><rgbColor rgb=\"00FFFF00\"/><rgbColor rgb=\"00FF00FF\"/><rgbColor rgb=\"0000FFFF\"/><rgbColor rgb=\"00010000\"/><rgbColor rgb=\"00FFFFFF\"/><rgbColor rgb=\"00FF0000\"/><rgbColor rgb=\"0000FF00\"/><rgbColor rgb=\"000000FF\"/><rgbColor rgb=\"00FFFF00\"/><rgbColor rgb=\"00FF00FF\"/><rgbColor rgb=\"0000FFFF\"/><rgbColor rgb=\"00800000\"/><rgbColor rgb=\"00008000\"/><rgbColor rgb=\"00000080\"/><rgbColor rgb=\"00808000\"/><rgbColor rgb=\"00808000\"/><rgbColor rgb=\"00008080\"/><rgbColor rgb=\"00C0C0C0\"/><rgbColor rgb=\"00808080\"/><rgbColor rgb=\"009999FF\"/><rgbColor rgb=\"00993366\"/><rgbColor rgb=\"00FFFFCC\"/><rgbColor rgb=\"00CCFFFF\"/><rgbColor rgb=\"00660066\"/><rgbColor rgb=\"00FF8080\"/><rgbColor rgb=\"000066CC\"/><rgbColor rgb=\"00CCCCFF\"/><rgbColor rgb=\"00000080\"/><rgbColor rgb=\"00FF00FF\"/><rgbColor rgb=\"00FFFF00\"/><rgbColor rgb=\"0000FFFF\"/><rgbColor rgb=\"00800080\"/><rgbColor rgb=\"00800000\"/><rgbColor rgb=\"00008080\"/><rgbColor rgb=\"000000FF\"/><rgbColor rgb=\"0000CCFF\"/><rgbColor rgb=\"00CCFFFF\"/><rgbColor rgb=\"00CCFFCC\"/><rgbColor rgb=\"00FFFF99\"/><rgbColor rgb=\"0099CCFF\"/><rgbColor rgb=\"00FF99CC\"/><rgbColor rgb=\"00CC99FF\"/><rgbColor rgb=\"00FFCC99\"/><rgbColor rgb=\"003366FF\"/><rgbColor rgb=\"0033CCCC\"/><rgbColor rgb=\"0099CC00\"/><rgbColor rgb=\"00FFCC00\"/><rgbColor rgb=\"00FF9900\"/><rgbColor rgb=\"00FF6600\"/><rgbColor rgb=\"006666CC\"/><rgbColor rgb=\"00969696\"/><rgbColor rgb=\"00003366\"/><rgbColor rgb=\"00339966\"/><rgbColor rgb=\"00003300\"/><rgbColor rgb=\"00E3EFFF\"/><rgbColor rgb=\"00FFFFFF\"/><rgbColor rgb=\"00A4BED4\"/><rgbColor rgb=\"00D1E5FE\"/><rgbColor rgb=\"00000000\"/></indexedColors></colors><extLst><ext uri=\"{EB79DEF2-80B8-43e5-95BD-54CBDDF9020C}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:slicerStyles defaultSlicerStyle=\"SlicerStyleLight1\"/></ext><ext uri=\"{9260A510-F301-46a8-8635-F512D64BE5F5}\" xmlns:x15=\"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main\"><x15:timelineStyles defaultTimelineStyle=\"TimeSlicerStyleLight1\"/></ext></extLst></styleSheet>", "theme": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office 테마\"><a:themeElements><a:clrScheme name=\"Office\"><a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\"/></a:dk1><a:lt1><a:sysClr val=\"window\" lastClr=\"FFFFFF\"/></a:lt1><a:dk2><a:srgbClr val=\"0E2841\"/></a:dk2><a:lt2><a:srgbClr val=\"E8E8E8\"/></a:lt2><a:accent1><a:srgbClr val=\"156082\"/></a:accent1><a:accent2><a:srgbClr val=\"E97132\"/></a:accent2><a:accent3><a:srgbClr val=\"196B24\"/></a:accent3><a:accent4><a:srgbClr val=\"0F9ED5\"/></a:accent4><a:accent5><a:srgbClr val=\"A02B93\"/></a:accent5><a:accent6><a:srgbClr val=\"4EA72E\"/></a:accent6><a:hlink><a:srgbClr val=\"467886\"/></a:hlink><a:folHlink><a:srgbClr val=\"96607D\"/></a:folHlink></a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"Aptos Display\" panose=\"02110004020202020204\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/><a:font script=\"Jpan\" typeface=\"游ゴシック Light\"/><a:font script=\"Hang\" typeface=\"맑은 고딕\"/><a:font script=\"Hans\" typeface=\"等线 Light\"/><a:font script=\"Hant\" typeface=\"新細明體\"/><a:font script=\"Arab\" typeface=\"Times New Roman\"/><a:font script=\"Hebr\" typeface=\"Times New Roman\"/><a:font script=\"Thai\" typeface=\"Tahoma\"/><a:font script=\"Ethi\" typeface=\"Nyala\"/><a:font script=\"Beng\" typeface=\"Vrinda\"/><a:font script=\"Gujr\" typeface=\"Shruti\"/><a:font script=\"Khmr\" typeface=\"MoolBoran\"/><a:font script=\"Knda\" typeface=\"Tunga\"/><a:font script=\"Guru\" typeface=\"Raavi\"/><a:font script=\"Cans\" typeface=\"Euphemia\"/><a:font script=\"Cher\" typeface=\"Plantagenet Cherokee\"/><a:font script=\"Yiii\" typeface=\"Microsoft Yi Baiti\"/><a:font script=\"Tibt\" typeface=\"Microsoft Himalaya\"/><a:font script=\"Thaa\" typeface=\"MV Boli\"/><a:font script=\"Deva\" typeface=\"Mangal\"/><a:font script=\"Telu\" typeface=\"Gautami\"/><a:font script=\"Taml\" typeface=\"Latha\"/><a:font script=\"Syrc\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Orya\" typeface=\"Kalinga\"/><a:font script=\"Mlym\" typeface=\"Kartika\"/><a:font script=\"Laoo\" typeface=\"DokChampa\"/><a:font script=\"Sinh\" typeface=\"Iskoola Pota\"/><a:font script=\"Mong\" typeface=\"Mongolian Baiti\"/><a:font script=\"Viet\" typeface=\"Times New Roman\"/><a:font script=\"Uigh\" typeface=\"Microsoft Uighur\"/><a:font script=\"Geor\" typeface=\"Sylfaen\"/><a:font script=\"Armn\" typeface=\"Arial\"/><a:font script=\"Bugi\" typeface=\"Leelawadee UI\"/><a:font script=\"Bopo\" typeface=\"Microsoft JhengHei\"/><a:font script=\"Java\" typeface=\"Javanese Text\"/><a:font script=\"Lisu\" typeface=\"Segoe UI\"/><a:font script=\"Mymr\" typeface=\"Myanmar Text\"/><a:font script=\"Nkoo\" typeface=\"Ebrima\"/><a:font script=\"Olck\" typeface=\"Nirmala UI\"/><a:font script=\"Osma\" typeface=\"Ebrima\"/><a:font script=\"Phag\" typeface=\"Phagspa\"/><a:font script=\"Syrn\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Syrj\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Syre\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Sora\" typeface=\"Nirmala UI\"/><a:font script=\"Tale\" typeface=\"Microsoft Tai Le\"/><a:font script=\"Talu\" typeface=\"Microsoft New Tai Lue\"/><a:font script=\"Tfng\" typeface=\"Ebrima\"/></a:majorFont><a:minorFont><a:latin typeface=\"Aptos Narrow\" panose=\"02110004020202020204\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/><a:font script=\"Jpan\" typeface=\"游ゴシック\"/><a:font script=\"Hang\" typeface=\"맑은 고딕\"/><a:font script=\"Hans\" typeface=\"等线\"/><a:font script=\"Hant\" typeface=\"新細明體\"/><a:font script=\"Arab\" typeface=\"Arial\"/><a:font script=\"Hebr\" typeface=\"Arial\"/><a:font script=\"Thai\" typeface=\"Tahoma\"/><a:font script=\"Ethi\" typeface=\"Nyala\"/><a:font script=\"Beng\" typeface=\"Vrinda\"/><a:font script=\"Gujr\" typeface=\"Shruti\"/><a:font script=\"Khmr\" typeface=\"DaunPenh\"/><a:font script=\"Knda\" typeface=\"Tunga\"/><a:font script=\"Guru\" typeface=\"Raavi\"/><a:font script=\"Cans\" typeface=\"Euphemia\"/><a:font script=\"Cher\" typeface=\"Plantagenet Cherokee\"/><a:font script=\"Yiii\" typeface=\"Microsoft Yi Baiti\"/><a:font script=\"Tibt\" typeface=\"Microsoft Himalaya\"/><a:font script=\"Thaa\" typeface=\"MV Boli\"/><a:font script=\"Deva\" typeface=\"Mangal\"/><a:font script=\"Telu\" typeface=\"Gautami\"/><a:font script=\"Taml\" typeface=\"Latha\"/><a:font script=\"Syrc\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Orya\" typeface=\"Kalinga\"/><a:font script=\"Mlym\" typeface=\"Kartika\"/><a:font script=\"Laoo\" typeface=\"DokChampa\"/><a:font script=\"Sinh\" typeface=\"Iskoola Pota\"/><a:font script=\"Mong\" typeface=\"Mongolian Baiti\"/><a:font script=\"Viet\" typeface=\"Arial\"/><a:font script=\"Uigh\" typeface=\"Microsoft Uighur\"/><a:font script=\"Geor\" typeface=\"Sylfaen\"/><a:font script=\"Armn\" typeface=\"Arial\"/><a:font script=\"Bugi\" typeface=\"Leelawadee UI\"/><a:font script=\"Bopo\" typeface=\"Microsoft JhengHei\"/><a:font script=\"Java\" typeface=\"Javanese Text\"/><a:font script=\"Lisu\" typeface=\"Segoe UI\"/><a:font script=\"Mymr\" typeface=\"Myanmar Text\"/><a:font script=\"Nkoo\" typeface=\"Ebrima\"/><a:font script=\"Olck\" typeface=\"Nirmala UI\"/><a:font script=\"Osma\" typeface=\"Ebrima\"/><a:font script=\"Phag\" typeface=\"Phagspa\"/><a:font script=\"Syrn\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Syrj\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Syre\" typeface=\"Estrangelo Edessa\"/><a:font script=\"Sora\" typeface=\"Nirmala UI\"/><a:font script=\"Tale\" typeface=\"Microsoft Tai Le\"/><a:font script=\"Talu\" typeface=\"Microsoft New Tai Lue\"/><a:font script=\"Tfng\" typeface=\"Ebrima\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"110000\"/><a:satMod val=\"105000\"/><a:tint val=\"67000\"/></a:schemeClr></a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"105000\"/><a:satMod val=\"103000\"/><a:tint val=\"73000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"105000\"/><a:satMod val=\"109000\"/><a:tint val=\"81000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/></a:gradFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:satMod val=\"103000\"/><a:lumMod val=\"102000\"/><a:tint val=\"94000\"/></a:schemeClr></a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:satMod val=\"110000\"/><a:lumMod val=\"100000\"/><a:shade val=\"100000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:lumMod val=\"99000\"/><a:satMod val=\"120000\"/><a:shade val=\"78000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/></a:gradFill></a:fillStyleLst><a:lnStyleLst><a:ln w=\"12700\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln><a:ln w=\"19050\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln><a:ln w=\"25400\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst><a:outerShdw blurRad=\"57150\" dist=\"19050\" dir=\"5400000\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"000000\"><a:alpha val=\"63000\"/></a:srgbClr></a:outerShdw></a:effectLst></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"><a:tint val=\"95000\"/><a:satMod val=\"170000\"/></a:schemeClr></a:solidFill><a:gradFill rotWithShape=\"1\"><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"93000\"/><a:satMod val=\"150000\"/><a:shade val=\"98000\"/><a:lumMod val=\"102000\"/></a:schemeClr></a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:tint val=\"98000\"/><a:satMod val=\"130000\"/><a:shade val=\"90000\"/><a:lumMod val=\"103000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"63000\"/><a:satMod val=\"120000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/></a:gradFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults><a:lnDef><a:spPr/><a:bodyPr/><a:lstStyle/><a:style><a:lnRef idx=\"2\"><a:schemeClr val=\"accent1\"/></a:lnRef><a:fillRef idx=\"0\"><a:schemeClr val=\"accent1\"/></a:fillRef><a:effectRef idx=\"1\"><a:schemeClr val=\"accent1\"/></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"tx1\"/></a:fontRef></a:style></a:lnDef></a:objectDefaults><a:extraClrSchemeLst/><a:extLst><a:ext uri=\"{05A4C25C-085E-4340-85A3-A5531E510DB2}\"><thm15:themeFamily xmlns:thm15=\"http://schemas.microsoft.com/office/thememl/2012/main\" name=\"Office Theme\" id=\"{2E142A2C-CD16-42D6-873A-C26D2A0506FA}\" vid=\"{1BDDFF52-6CD6-40A5-AB3C-68EB2F1E4D0A}\"/></a:ext></a:extLst></a:theme>", "cols": "<cols><col min=\"1\" max=\"1\" width=\"6.08984375\" customWidth=\"1\"/><col min=\"2\" max=\"2\" width=\"14.453125\" bestFit=\"1\" customWidth=\"1\"/><col min=\"3\" max=\"3\" width=\"47.54296875\" bestFit=\"1\" customWidth=\"1\"/><col min=\"4\" max=\"4\" width=\"38.453125\" bestFit=\"1\" customWidth=\"1\"/><col min=\"5\" max=\"5\" width=\"30\" bestFit=\"1\" customWidth=\"1\"/><col min=\"6\" max=\"6\" width=\"54.26953125\" bestFit=\"1\" customWidth=\"1\"/><col min=\"7\" max=\"7\" width=\"35.90625\" bestFit=\"1\" customWidth=\"1\"/><col min=\"8\" max=\"8\" width=\"23.90625\" bestFit=\"1\" customWidth=\"1\"/><col min=\"9\" max=\"9\" width=\"4.36328125\" bestFit=\"1\" customWidth=\"1\"/><col min=\"10\" max=\"10\" width=\"4.54296875\" bestFit=\"1\" customWidth=\"1\"/><col min=\"11\" max=\"11\" width=\"16\" bestFit=\"1\" customWidth=\"1\"/><col min=\"12\" max=\"12\" width=\"30.90625\" bestFit=\"1\" customWidth=\"1\"/><col min=\"13\" max=\"13\" width=\"10.6328125\" bestFit=\"1\" customWidth=\"1\"/><col min=\"14\" max=\"14\" width=\"9.453125\" bestFit=\"1\" customWidth=\"1\"/><col min=\"15\" max=\"15\" width=\"15.453125\" bestFit=\"1\" customWidth=\"1\"/></cols>"};
+
+/* ---------- xlsx (원본 명함등록 양식 그대로: First Sheet, 같은 열 너비·서식·틀고정·필터·Category 목록) ---------- */
+const HEAD = ["V", "Category", "Company", "Dept", "Name", "Duty", "E-Mail", "H/P", "TEL", "FAX", "Country", "ga_businesscard_cust Table Key Id", "Writer", "Mail reject"];
+const CATS = ["브랜드", "ODM/OEM", "원료제조사", "유통사", "찐경쟁사", "시공업체", "은행", "IR", "Sunjin members", "기타"];
+function xesc(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function xcell(ref, s, v) {
+  if (v === "" || v == null) return `<c r="${ref}" s="${s}"/>`;
+  if (typeof v === "number") return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+  return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`;
+}
+function xlsxParts(rows) {
+  const L = "ABCDEFGHIJKLMNO";
+  const n = rows.length + 1, last = Math.max(n, 2);
+  const head = `<row r="1" spans="1:15" ht="22.5" customHeight="1">` + HEAD.map((h, i) => xcell(L[i] + 1, (i === 9 || i === 10) ? 8 : 1, h)).join("") + `<c r="O1" s="1"/></row>`;
+  const body = rows.map((r, j) => { const R = j + 2; return `<row r="${R}" spans="1:15" ht="20" customHeight="1">` + r.map((v, i) => xcell(L[i] + R, i === 13 ? 2 : 3, v)).join("") + `<c r="O${R}" s="7"/></row>`; }).join("");
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:O${n}"/><sheetViews><sheetView tabSelected="1" zoomScale="70" zoomScaleNormal="70" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="12.5"/>${TPL.cols}<sheetData>${head}${body}</sheetData><autoFilter ref="A1:N${n}"/><dataValidations count="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="B2:B${last}"><formula1>"${xesc(CATS.join(","))}"</formula1></dataValidation></dataValidations><pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/></worksheet>`;
+  return {
+    "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="25820" windowHeight="15500"/></bookViews><sheets><sheet name="First Sheet" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'First Sheet'!$A$1:$N$${n}</definedName></definedNames></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/></Relationships>`,
+    "xl/worksheets/sheet1.xml": sheet,
+    "xl/styles.xml": TPL.styles,
+    "xl/theme/theme1.xml": TPL.theme,
+  };
+}
+
+const DEPTS = ["Research / Development / Laboratory", "Engineering", "Production / Manufacturing", "Sales / Marketing", "Corporate Management", "Purchasing / Supply Chain / Logistics", "Education / Training", "Information Technology", "Environmental / Health & Safety / Stewardship", "Technical Service / Customer Assistance", "Communications", "Product Safety / Compliance", "Quality Control", "Testing / Analytical Laboratory", "Administration", "Consumer"];
+const COUNTRIES = ["Algeria", "Australia", "Austria", "Belgium", "Brazil", "Bulgaria", "Canada", "Chile", "China", "Colombia", "Croatia", "Czech Republic", "Denmark", "Egypt", "Finland", "France", "Germany", "Greece", "Hong Kong", "Hungary", "India", "Indonesia", "Ireland", "Israel", "Italy", "Japan", "Kenya", "Korea, Republic of", "Latvia", "Lebanon", "Lithuania", "Luxembourg", "Malaysia", "Mexico", "Morocco", "Netherlands", "New Zealand", "Nigeria", "Norway", "Pakistan", "Peru", "Philippines", "Poland", "Portugal", "Romania", "Russia", "Saudi Arabia", "Singapore", "South Africa", "Spain", "Sweden", "Switzerland", "Taiwan", "Thailand", "Turkey", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Viet Nam"];
+const FIELDS = [["cat", "Category"], ["company", "Company"], ["dept", "Dept"], ["name", "Name"], ["duty", "Duty"], ["email", "E-Mail"], ["hp", "H/P"], ["tel", "TEL"], ["fax", "FAX"], ["country", "Country"]];
+const REQ = ["cat", "company", "name", "country"];
+const KEYS = ["cat", "company", "dept", "name", "duty", "email", "hp", "tel", "fax", "country", "keyid", "writer", "note"];
+const LEGACY = "__legacy";
+const cards = {}, local = {}, blobCache = {}, urlCache = {};
+let db = null, assets = null, sample = null, downloads = null, user = null, canImages = false, isAdmin = false;
+let me = null, myName = "", filt = "all", view = "mine", q = "", order = [], people = {}, legacy = {};
+let dirty = false, writingMine = false, legacyQ = {};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
+function banner(m) { const b = $("#banner"); b.textContent = m; b.hidden = !m; }
+$("#ctry").innerHTML = COUNTRIES.map(c => `<option value="${esc(c)}">`).join("");
+try { const w = localStorage.getItem("bc_writer"); if (w) $("#writer").value = w; myName = localStorage.getItem("bc_name") || ""; } catch {}
+$("#writer").addEventListener("change", e => { try { localStorage.setItem("bc_writer", e.target.value.trim()); } catch {} });
+
+const missing = c => REQ.filter(f => !String(c[f] || "").trim());
+const stOf = c => c.ai === "reading" ? "reading" : (missing(c).length ? "need" : "done");
+const mine = c => c && (c.owner === (me || "local") || (c.owner === LEGACY && isAdmin));
+const ownerName = c => c.owner === LEGACY ? "이전 등록" : (c.owner === (me || "local") ? (myName || "나") : (people[c.owner]?.name || "이름 없음"));
+const purl = pid => urlCache[pid] || (urlCache[pid] = blobCache[pid] ? URL.createObjectURL(blobCache[pid]) : "/_blob/" + pid);
+const photosOf = id => [...(cards[id]?.photos || []).map(p => ({ id: p.id, url: purl(p.id) })), ...(local[id] || [])];
+const shown = () => Object.entries(cards).filter(([, c]) => view === "all" || c.owner === (me || "local"));
+
+/* ---------- render ---------- */
+function shell(id) {
+  const el = document.createElement("article"); el.className = "nc"; el.dataset.id = id;
+  el.innerHTML = `<div class="pics"><div class="thumbs" style="display:contents"></div><div class="acts"><label class="btn own">뒷면 추가<input type="file" accept="image/*" class="vh back"></label><button type="button" class="btn reread own">다시 읽기</button><button type="button" class="btn del own">삭제</button></div><div class="st"><span class="tag"></span><span class="who"></span><span class="when"></span></div></div>
+  <div class="fields">${FIELDS.map(([f, l]) => `<label data-f="${f}"><span>${l}</span>${f === "cat" ? `<select data-k="cat"><option value="">선택</option>${CATS.map(c => `<option>${esc(c)}</option>`).join("")}</select>` : f === "dept" ? `<select data-k="dept"><option value=""></option>${DEPTS.map(c => `<option>${esc(c)}</option>`).join("")}</select>` : `<input data-k="${f}" ${f === "country" ? 'list="ctry"' : ""} ${["email", "hp", "tel", "fax"].includes(f) ? 'class="mono"' : ""} autocomplete="off">`}</label>`).join("")}
+  <div class="extra"><label><input type="checkbox" data-k="v"> V</label><label><input type="checkbox" data-k="reject"> Mail reject</label><label>Writer <input type="text" data-k="writer"></label><label>Key Id <input type="text" data-k="keyid"></label></div><div class="note"></div></div>`;
+  return el;
+}
+function paint(id) {
+  const c = cards[id]; if (!c) return;
+  let el = document.querySelector(`.nc[data-id="${CSS.escape(id)}"]`);
+  if (!el) { el = shell(id); $("#list").appendChild(el); }
+  const st = stOf(c), own = mine(c); el.className = "nc " + st + (own ? "" : " ro");
+  el.querySelector(".tag").textContent = st === "reading" ? "읽는 중…" : st === "need" ? "직접 입력 필요" : "완료";
+  el.querySelector(".who").textContent = "등록 " + ownerName(c);
+  el.querySelector(".when").textContent = c.created ? new Date(c.created).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  const miss = missing(c);
+  for (const inp of el.querySelectorAll("[data-k]")) {
+    const k = inp.dataset.k; inp.disabled = !own;
+    if (inp.type === "checkbox") inp.checked = c[k] === 1;
+    else if (document.activeElement !== inp) {
+      if (inp.tagName === "SELECT" && c[k] && ![...inp.options].some(o => o.value === c[k])) inp.add(new Option(c[k], c[k]));
+      inp.value = c[k] || "";
+    }
+    inp.closest("label").classList.toggle("miss", own && miss.includes(k) && c.ai !== "reading");
+  }
+  el.querySelectorAll(".own").forEach(b => b.hidden = !own);
+  el.querySelector(".reread").hidden = !own || !canImages;
+  const ph = photosOf(id), th = el.querySelector(".thumbs"), sig = ph.map(p => p.id || p.url).join("|");
+  if (th.dataset.sig !== sig) { th.dataset.sig = sig; th.innerHTML = ph.length ? ph.map((p, i) => `<img alt="명함 사진 ${i + 1}" src="${esc(p.url)}" data-i="${i}">`).join("") : `<div class="nopic">사진 없음</div>`; }
+  const note = el.querySelector(".note"); note.textContent = c.note || ""; note.classList.toggle("warn", !!c.warn);
+}
+function stats() {
+  const all = shown().map(([, c]) => c); $("#nAll").textContent = all.length;
+  $("#nNeed").textContent = all.filter(c => stOf(c) === "need").length; $("#nDone").textContent = all.filter(c => stOf(c) === "done").length;
+  $("#empty").hidden = all.length > 0;
+  $("#empty").textContent = view === "mine" ? "내가 등록한 명함이 없습니다. 위 칸에 명함 사진을 올려 주세요." : "등록된 명함이 없습니다.";
+  $("#who").textContent = myName || "이름 입력";
+  const nl = Object.values(cards).filter(c => c.owner === LEGACY).length;
+  $("#migrate").hidden = !(isAdmin && me && nl); $("#migrate").textContent = `이전 등록 ${nl}건을 내 명함으로 옮기기`;
+}
+function arrange() {
+  const ids = Object.keys(cards).sort((a, b) => (cards[b].created || 0) - (cards[a].created || 0));
+  if (ids.join() !== order.join()) { order = ids; ids.forEach(id => { paint(id); const el = document.querySelector(`.nc[data-id="${CSS.escape(id)}"]`); if (el && !el.contains(document.activeElement)) $("#list").appendChild(el); }); }
+  document.querySelectorAll(".nc").forEach(el => { if (!cards[el.dataset.id]) el.remove(); });
+  filter(); stats();
+}
+function filter() {
+  const s = q.trim().toLowerCase();
+  document.querySelectorAll(".nc").forEach(el => { const c = cards[el.dataset.id] || {}; const okV = view === "all" || c.owner === (me || "local"); const okF = filt === "all" || stOf(c) === filt; const okQ = !s || [c.company, c.name, c.email, c.duty, c.country, ownerName(c)].join(" ").toLowerCase().includes(s); el.hidden = !(okV && okF && okQ); });
+}
+
+/* ---------- save: 내 명함은 people/<내 id> 문서 하나에 모아 저장(본인만 쓰기), 이전 등록은 cards/<id> ---------- */
+function clean(c) { const d = { photos: (c.photos || []).map(p => ({ id: p.id })), v: c.v === 1 ? 1 : 0, reject: c.reject === 1 ? 1 : 0, ai: c.ai || "", warn: !!c.warn, created: c.created || Date.now(), at: c.at || Date.now() }; KEYS.forEach(k => d[k] = String(c[k] ?? "")); return d; }
+async function save(id, patch) {
+  cards[id] = { ...cards[id], ...patch, at: Date.now() }; paint(id); stats(); filter();
+  if (!db) return;
+  if (cards[id].owner === LEGACY) return saveLegacy(id);
+  dirty = true; writeMine();
+}
+async function writeMine() {
+  if (writingMine || !me) return; writingMine = true;
+  try {
+    while (dirty) {
+      dirty = false;
+      const items = {}; for (const [id, c] of Object.entries(cards)) if (c.owner === me) items[id] = clean(c);
+      await db.doc("people/" + me).set({ name: myName, items, at: Date.now() });
+    }
+  } catch (e) { banner("저장하지 못했습니다(" + (e?.code || "오류") + "). 새로고침 후 다시 시도해 주세요."); }
+  finally { writingMine = false; }
+}
+async function saveLegacy(id) {
+  legacyQ[id] = true;
+  try { await db.doc("cards/" + id).set(clean(cards[id])); } catch (e) { toast("이전 등록 명함은 페이지 관리자만 고칠 수 있습니다."); }
+  finally { delete legacyQ[id]; }
+}
+
+/* ---------- photos ---------- */
+async function decode(file) {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch {}
+  try { return await createImageBitmap(file); } catch {}
+  return await new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u; });
+}
+async function shrink(file) {
+  try {
+    const bmp = await decode(file); const m = 2000, sc = Math.min(1, m / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    return await new Promise(r => cv.toBlob(b => r(b || file), "image/jpeg", 0.9));
+  } catch { return file; }
+}
+const isImg = f => !f.type || f.type.startsWith("image/") || f.type === "application/octet-stream" || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name || "");
+async function addPhoto(id, file) {
+  let blob = await shrink(file); if (!blob.type || !blob.type.startsWith("image/")) blob = new Blob([blob], { type: "image/jpeg" });
+  const tmp = { url: URL.createObjectURL(blob), blob };
+  (local[id] ||= []).push(tmp); paint(id);
+  if (assets) {
+    try { const up = await assets.upload(blob); blobCache[up.id] = blob; local[id] = local[id].filter(p => p !== tmp); await save(id, { photos: [...(cards[id].photos || []), { id: up.id }] }); }
+    catch (e) { await save(id, { note: "사진 파일은 저장되지 않았습니다(권한). 입력 내용은 저장됩니다." }); }
+  }
+  paint(id);
+}
+async function newCards(files) {
+  files = [...files].filter(isImg); if (!files.length) { toast("사진 파일만 올릴 수 있습니다."); return; }
+  if (db && !me) { toast("로그인한 계정으로 열어야 명함을 등록할 수 있습니다."); return; }
+  if (!myName) { askName(); toast("먼저 이름을 입력해 주세요."); return; }
+  if (view !== "mine") setView("mine");
+  toast(`사진 ${files.length}장을 올리는 중…`);
+  const batch = [];
+  if (files.length >= 2) askCat(batch, files.length);
+  for (const f of files) {
+    const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try {
+      cards[id] = { owner: me || "local", created: Date.now(), v: 1, reject: 1, writer: $("#writer").value.trim(), ai: canImages ? "reading" : "", photos: [], cat: batchCat.get(batch) || "" };
+      batch.push(id);
+      arrange(); save(id, {}); await addPhoto(id, f); enqueue(id);
+    } catch (e) { banner("사진을 올리지 못했습니다: " + (e?.code || e?.message || e)); }
+  }
+}
+
+/* ---------- 여러 장 올릴 때 Category 일괄 적용 ---------- */
+const batchCat = new WeakMap();
+$("#catGrid").innerHTML = CATS.map(c => `<button type="button" class="btn" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+function askCat(batch, n) {
+  $("#catP").textContent = `명함 ${n}건을 올렸습니다. 모두 같은 Category면 아래에서 고르세요. 서로 다르면 취소하고 카드마다 고르면 됩니다.`;
+  $("#catDlg").hidden = false; $("#catDlg")._batch = batch; $("#catDlg")._n = n; setTimeout(() => $("#catGrid button")?.focus(), 30);
+}
+$("#catGrid").addEventListener("click", e => {
+  const b = e.target.closest("button[data-c]"); if (!b) return; const batch = $("#catDlg")._batch || [], c = b.dataset.c;
+  batchCat.set(batch, c); $("#catDlg").hidden = true;
+  batch.forEach(id => { if (cards[id] && !cards[id].cat) save(id, { cat: c }); });
+  toast(`${$("#catDlg")._n || batch.length}건에 '${c}'를 적용했습니다.`);
+});
+$("#catNo").addEventListener("click", () => { $("#catDlg").hidden = true; });
+
+/* ---------- AI read (프롬프트는 서버에 있음: server.js의 PROMPT) ---------- */
+const readQ = []; let reading = false;
+function enqueue(id) { if (!canImages || !sample) { if (cards[id]?.ai === "reading") save(id, { ai: "" }); return; } if (cards[id].ai !== "reading") save(id, { ai: "reading" }); readQ.push(id); pump(); }
+async function pump() { if (reading) return; reading = true; while (readQ.length) await readCard(readQ.shift()); reading = false; }
+async function blobFor(p) { if (p.blob) return p.blob; if (p.id && blobCache[p.id]) return blobCache[p.id]; const r = await fetch(p.url); if (!r.ok) throw new Error("fetch"); const b = await r.blob(); if (p.id) blobCache[p.id] = b; return b; }
+async function readCard(id) {
+  const c = cards[id]; if (!c) return;
+  try {
+    const ph = photosOf(id).slice(-4); if (!ph.length) { await save(id, { ai: "" }); return; }
+    const images = await Promise.all(ph.map(blobFor));
+    const out = await sample.json(null, { images, modelTier: "default" });
+    const patch = { ai: "done" }, cur = cards[id] || {};
+    for (const k of ["company", "dept", "name", "duty", "email", "hp", "tel", "fax", "country"]) {
+      let v = String(out?.[k] ?? "").trim(); if (k === "email") v = v.toLowerCase();
+      if (v && !String(cur[k] || "").trim()) patch[k] = v;
+    }
+    const low = out?.confidence === "low", parts = [];
+    if (low) parts.push("사진이 흐려 확인이 필요합니다"); if (out?.note) parts.push(String(out.note));
+    if (!String(patch.country || cur.country || "").trim()) parts.push("명함에서 나라를 알 수 없습니다");
+    const dup = patch.email && Object.entries(cards).find(([k, x]) => k !== id && x.email === patch.email);
+    if (dup) parts.push(`같은 이메일이 이미 있습니다 (${dup[1].name || dup[1].company || "다른 명함"}, 등록 ${ownerName(dup[1])})`);
+    if (cur.note && /저장되지 않았습니다/.test(cur.note)) parts.push(cur.note);
+    patch.note = parts.join(" · "); patch.warn = low || !!dup;
+    await save(id, patch);
+  } catch (e) {
+    const m = { not_granted: "서버에 API 키가 없거나 잘못되어 자동 읽기를 쓸 수 없습니다.", rate_limited: "요청이 많습니다. 잠시 뒤 '다시 읽기'를 눌러 주세요.", image_rejected: "이 사진은 읽을 수 없습니다. 다른 사진을 올려 주세요.", invalid_json: "결과를 해석하지 못했습니다. '다시 읽기'를 눌러 주세요." };
+    await save(id, { ai: "error", note: m[e?.code] || "읽지 못했습니다. '다시 읽기'를 누르거나 직접 입력해 주세요.", warn: true });
+    if (["not_granted", "sampling_disabled", "images_unavailable", "not_declared"].includes(e?.code)) { canImages = false; Object.keys(cards).forEach(paint); }
+    if (e?.code === "rate_limited") await new Promise(r => setTimeout(r, 4000));
+  }
+}
+
+/* ---------- 메일 서명: 새 명함 수만 표시하고, 확인·승인은 /mail 페이지에서 ---------- */
+let mailApi = null, mailT = 0;
+async function loadMail(call = () => mailApi.get()) {
+  if (!mailApi) return; clearTimeout(mailT); let s;
+  try { s = await call(); } catch { return; }
+  const n = s.items.length; $("#mailBtn").hidden = false; $("#mailCnt").hidden = !n; $("#mailCnt").textContent = n;
+  $("#mailBtn").setAttribute("aria-label", s.running ? "메일 새 명함 확인 중" : `메일 새 명함 ${n}건`);
+  $("#mailBtn").title = s.running ? "받은 메일을 확인하는 중입니다" : s.needLogin ? "메일 다시 로그인이 필요합니다" : "";
+  if (s.running) mailT = setTimeout(() => loadMail(), 3000);
+}
+
+/* ---------- export: 지금 보는 범위(내 명함/전체) + 상태 범위 ---------- */
+function rows(scope) {
+  const w = $("#writer").value.trim();
+  return shown().map(([, c]) => c).filter(c => scope === "all" || stOf(c) === "done")
+    .sort((a, b) => String(a.company || "").localeCompare(String(b.company || ""), "en", { sensitivity: "base" }))
+    .map(c => [c.v === 1 ? 1 : "", c.cat || "", c.company || "", c.dept || "", c.name || "", c.duty || "", c.email || "", c.hp || "", c.tel || "", c.fax || "", c.country || "", c.keyid || "", c.writer || w, c.reject === 1 ? 1 : ""]);
+}
+$("#xlsxBtn").addEventListener("click", async () => {
+  const scope = $("#scope").value, r = rows(scope);
+  if (!r.length) { toast(scope === "done" ? "완료된 명함이 없습니다." : "내보낼 명함이 없습니다."); return; }
+  if (!window.JSZip) { toast("엑셀 만들기 도구를 불러오지 못했습니다. 새로고침해 주세요."); return; }
+  const zip = new JSZip(); for (const [p, v] of Object.entries(xlsxParts(r))) zip.file(p, v);
+  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+  const d = new Date(), ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  const fn = `명함등록_${view === "mine" ? (myName || "내명함") : "전체"}_${ymd}.xlsx`;
+  const need = shown().filter(([, c]) => stOf(c) === "need").length;
+  try { await downloads.save({ filename: fn, data: blob }); toast(`${r.length}건 내려받았습니다.${scope === "all" && need ? ` 직접 입력 필요 ${need}건 포함` : ""}`); }
+  catch (e) { if (e?.code !== "declined") toast("내려받지 못했습니다. 표 복사를 써 주세요."); }
+});
+$("#copyBtn").addEventListener("click", async () => {
+  const t = [HEAD, ...rows($("#scope").value)].map(r => r.map(c => String(c ?? "").replace(/[\t\n]/g, " ")).join("\t")).join("\n");
+  try { await navigator.clipboard.writeText(t); toast("복사했습니다. 엑셀 A1 칸에 붙여넣으세요."); } catch { toast("복사하지 못했습니다."); }
+});
+
+/* ---------- 이름 ---------- */
+function askName() { $("#nameIn").value = myName || $("#nameIn").value; $("#nameDlg").hidden = false; setTimeout(() => $("#nameIn").focus(), 30); }
+$("#nameForm").addEventListener("submit", e => {
+  e.preventDefault(); const v = $("#nameIn").value.trim(); if (!v) { $("#nameIn").focus(); return; }
+  myName = v; try { localStorage.setItem("bc_name", v); } catch {}
+  $("#nameDlg").hidden = true; stats(); Object.keys(cards).forEach(paint);
+  if (db && me) { dirty = true; writeMine(); }
+});
+$("#who").addEventListener("click", askName);
+function setView(v) { view = v; document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v)); filter(); stats(); }
+$("#views").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); });
+$("#migrate").addEventListener("click", async () => {
+  const ids = Object.keys(cards).filter(id => cards[id].owner === LEGACY); if (!ids.length || !me) return;
+  ids.forEach(id => cards[id].owner = me); dirty = true; await writeMine();
+  for (const id of ids) { try { await db.doc("cards/" + id).delete(); } catch {} }
+  toast(`${ids.length}건을 내 명함으로 옮겼습니다.`); arrange(); Object.keys(cards).forEach(paint);
+});
+
+/* ---------- events ---------- */
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, () => drop.classList.remove("over")));
+drop.addEventListener("drop", e => { e.preventDefault(); newCards(e.dataTransfer.files); });
+document.addEventListener("paste", e => { if (e.target.closest?.("input,select")) return; const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); newCards(fs); } });
+["#cam", "#pick"].forEach(s => $(s).addEventListener("change", e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) newCards(fs); }));
+$("#q").addEventListener("input", e => { q = e.target.value; filter(); });
+document.querySelector(".chips[data-g=st]").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; filt = b.dataset.f; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); filter(); });
+$("#list").addEventListener("change", e => {
+  const el = e.target.closest(".nc"); if (!el) return; const id = el.dataset.id; if (!mine(cards[id])) return;
+  if (e.target.matches(".back")) { const f = e.target.files[0]; e.target.value = ""; if (f) addPhoto(id, f).then(() => enqueue(id)); return; }
+  const k = e.target.dataset.k; if (!k) return;
+  save(id, { [k]: e.target.type === "checkbox" ? (e.target.checked ? 1 : 0) : (k === "email" ? e.target.value.trim().toLowerCase() : e.target.value.trim()) });
+});
+$("#list").addEventListener("click", async e => {
+  const el = e.target.closest(".nc"); if (!el) return; const id = el.dataset.id;
+  if (e.target.matches(".pics img")) { const lb = document.createElement("div"); lb.className = "lb"; lb.innerHTML = `<img alt="명함 크게 보기" src="${esc(e.target.src)}">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); return; }
+  if (!mine(cards[id])) return;
+  if (e.target.matches(".reread")) { enqueue(id); return; }
+  if (e.target.matches(".del")) {
+    const b = e.target; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "정말 삭제"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "삭제"; }, 3000); return; }
+    const c = cards[id], ph = c?.photos || []; delete cards[id]; arrange();
+    try { if (c.owner === LEGACY) await db?.doc("cards/" + id).delete(); else { dirty = true; await writeMine(); } for (const p of ph) await assets?.delete(p.id); } catch {}
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") { document.querySelector(".lb")?.remove(); $("#catDlg").hidden = true; } });
+
+/* ---------- boot ---------- */
+stats();
+(async () => {
+  const timer = setTimeout(() => { if (!db) banner("저장 기능에 연결하지 못했습니다. 이 화면의 내용은 새로고침하면 사라지니 엑셀로 내려받아 두세요."); }, 10000);
+  const [d, a, s, dl, u] = await Promise.all(["db", "assets", "sample", "downloads", "user"].map(n => window.claude?.use?.(n).catch(() => null) ?? Promise.resolve(null)));
+  db = d; assets = a; sample = s; downloads = dl; user = u;
+  if (window.__ME?.mail) mailApi = await window.claude.use("mail").catch(() => null);
+  if (!dl) $("#xlsxBtn").hidden = true;
+  try { canImages = !!(sample && (await sample.limits())?.images); } catch { canImages = false; }
+  const msgs = []; if (!canImages) msgs.push("서버에 API 키가 설정되지 않아 사진 자동 읽기를 쓸 수 없습니다. 항목을 직접 입력해 주세요.");
+  try { const v = await user?.me(); me = v?.id || null; isAdmin = !!v?.canEdit; if (!myName && v?.name) $("#nameIn").value = v.name; } catch {}
+  if (!db) { clearTimeout(timer); if (msgs.length) banner(msgs.join(" ")); if (!myName) askName(); return; }
+  if (!me) msgs.push("로그인 정보가 없어 명함을 등록할 수 없습니다. 보기만 가능합니다.");
+  if (msgs.length) banner(msgs.join(" "));
+  let gotPeople = false, gotLegacy = false;
+  const rebuild = () => {
+    for (const id of Object.keys(cards)) { const c = cards[id]; if (c.owner === me && (dirty || writingMine)) continue; if (c.owner === LEGACY && legacyQ[id]) continue; if (c.owner !== "local") delete cards[id]; }
+    for (const [uid, p] of Object.entries(people)) for (const [id, c] of Object.entries(p.items || {})) { if (uid === me && (dirty || writingMine) && cards[id]) continue; cards[id] = { ...c, owner: uid }; }
+    for (const [id, c] of Object.entries(legacy)) if (!legacyQ[id]) cards[id] = { ...c, owner: LEGACY };
+    arrange(); Object.keys(cards).forEach(paint);
+  };
+  db.collection("people").onSnapshot(snap => {
+    clearTimeout(timer); people = {};
+    for (const doc of (snap.docs || snap)) people[doc.id] = typeof doc.data === "function" ? doc.data() : doc;
+    if (!gotPeople) {
+      gotPeople = true;
+      const mn = people[me]?.name; if (mn) { myName = mn; try { localStorage.setItem("bc_name", mn); } catch {} }
+      if (me && !myName) askName();
+      for (const [id, c] of Object.entries(people[me]?.items || {})) if (c.ai === "reading" && Date.now() - (c.at || 0) > 120000) { c.ai = ""; c.note = "읽기가 중간에 멈췄습니다. '다시 읽기'를 눌러 주세요."; }
+    }
+    rebuild();
+    if (me && mailApi) loadMail(() => mailApi.scan(false)); // 명함을 다 불러온 뒤에만(중복 확인, 덮어쓰기 방지)
+  }, () => { clearTimeout(timer); banner("저장된 명함을 불러오지 못했습니다. 새로고침해 주세요."); });
+  db.collection("cards").onSnapshot(snap => {
+    legacy = {}; for (const doc of (snap.docs || snap)) legacy[doc.id] = typeof doc.data === "function" ? doc.data() : doc;
+    gotLegacy = true; rebuild();
+  }, () => {});
+})();
+
+}
+</script>
+</body>
+</html>
